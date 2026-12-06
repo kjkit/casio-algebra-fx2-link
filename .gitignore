@@ -1,0 +1,38 @@
+# Python virtual environments
+.venv/
+venv/
+
+# Bytecode & caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Packaging & build
+build/
+dist/
+*.egg-info/
+*.spec
+
+# Logs & dumps
+*.log
+dumps/
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Local session, backups, vendor installers & binary dumps
+SESSION_HANDOFF.md
+Knowledge.md
+*.cat
+*.bin
+pliki_bin_cat/
+soft/
+docs/
+project_addin/

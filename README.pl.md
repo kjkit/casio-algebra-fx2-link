@@ -1,0 +1,89 @@
+[English](README.md) | **Polski**
+
+# afx20 — Casio Algebra FX 2.0 / 2.0 PLUS Link
+
+Uniwersalna aplikacja dla systemu **Windows (CLI + GUI)** do dwukierunkowej komunikacji z kalkulatorami **Casio Algebra FX 2.0** (`ZX945`, ROM `1.02`) oraz **Casio Algebra FX 2.0 PLUS** (`GY350`, ROM `1.03`) za pomocą kabla **Casio SB-87** i adaptera USB-RS232 (np. Digitus Prolific PL2303GT).
+
+> Projekt (analiza protokołu, implementacja i testy) powstał przy wykorzystaniu modelu AI **Gemini** firmy Google w metodyce **SDD (Spec-Driven Development)** — pełne specyfikacje znajdują się w `specs/`, testy kontraktowe w `tests/`, a kod w `src/afx20/`.
+
+---
+
+## Główne możliwości
+
+* **Warstwa sprzętowa i diagnostyka:** automatyczne wykrywanie portów `COM` (w tym adapterów Prolific PL2303), zasilanie pasożytnicze kabla SB-87 (`38400 bps`, `8N2`, `DTR=True`, `RTS=False`), taktowanie TX `1 B / 2 ms`, tryb `sniff` z hexdumpem na żywo.
+* **Programy Casio BASIC:** dwukierunkowa konwersja `.cat` / `.txt` ↔ tokeny Casio (`0x7F`, `0xF7`, itp.) z obsługą nieznanych tokenów `\xXX`.
+* **Dane numeryczne:** transfer zmiennych, list i macierzy (`.csv` / `.json` ↔ 10-bajtowy format BCD Casio).
+* **Archiwa i backup pamięci:** obsługa formatów `.cat` (FA-123 / Program-Link) oraz `.fxi`.
+* **Add-iny Flash (`L:`–`Q:`):** odczyt, wgrywanie (`.cfx`/`.cdr`/`.lec`/`.exe`/`.bin`, w tym obrazy wielodyskowe 256 KiB), aktualizacja menu `INF1` + tablicy partycji `NOTE` + ikon `30×19`, przenoszenie `FMV1` oraz bezpieczne kasowanie `ADN1 0xFF`.
+* **Dwa interfejsy:** szybkie **CLI** (`typer` + `rich`) oraz **GUI** (`PyQt6`, **EN / PL**).
+
+---
+
+## Szybki start (`uv`)
+
+Wymagany system Windows 10/11 oraz Python `>= 3.11`. Jeśli nie masz jeszcze narzędzia [`uv`](https://docs.astral.sh/uv/), zainstaluj je:
+
+```powershell
+winget install --id=astral-sh.uv -e
+```
+
+Sklonuj repozytorium i uruchom aplikację:
+
+```powershell
+git clone https://github.com/kjkit/casio-algebra-fx2-link.git
+cd casio-algebra-fx2-link
+
+# 1. Zsynchronizuj środowisko i zależności (CLI + GUI + testy)
+uv sync --extra all
+
+# 2. Uruchom interfejs graficzny (lub po prostu .\start.bat w Windows)
+uv run --extra all afx20 gui
+
+# 3. Lub korzystaj z CLI:
+uv run afx20 ports
+uv run afx20 sniff --port COM5
+uv run afx20 send-basic --port COM5 --input program.txt --name PROG1
+uv run afx20 recv-basic --port COM5 --output program.cat
+uv run afx20 backup --port COM5 --output backup.cat
+
+# 4. Uruchom wszystkie testy kontraktowe
+uv run --extra all pytest -v
+```
+
+<details>
+<summary>Alternatywna instalacja przez standardowe <code>python -m venv</code> + <code>pip</code> (bez <code>uv</code>)</summary>
+
+```powershell
+git clone https://github.com/kjkit/casio-algebra-fx2-link.git
+cd casio-algebra-fx2-link
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[all]"
+
+afx20 gui
+pytest -v
+```
+
+</details>
+
+### Budowanie samodzielnych plików `.exe` (Windows)
+```powershell
+.\scripts\build_exe.ps1
+```
+Gotowe pliki wykonywalne pojawią się w katalogu `dist/` (`afx20-gui.exe` oraz `afx20.exe`).
+
+---
+
+## Dokumentacja i specyfikacje (SDD)
+
+| Moduł | Polski | English |
+| :--- | :--- | :--- |
+| Architektura systemu | [specs/00-architecture.md](specs/00-architecture.md) | [specs/en/00-architecture.md](specs/en/00-architecture.md) |
+| Warstwa transportowa i `sniff` | [specs/01-transport-protocol.md](specs/01-transport-protocol.md) | [specs/en/01-transport-protocol.md](specs/en/01-transport-protocol.md) |
+| Enkoder/dekoder BCD | [specs/02-bcd-codec.md](specs/02-bcd-codec.md) | [specs/en/02-bcd-codec.md](specs/en/02-bcd-codec.md) |
+| Tokenizator Casio BASIC | [specs/03-basic-tokens.md](specs/03-basic-tokens.md) | [specs/en/03-basic-tokens.md](specs/en/03-basic-tokens.md) |
+| Formaty plików | [specs/04-file-formats.md](specs/04-file-formats.md) | [specs/en/04-file-formats.md](specs/en/04-file-formats.md) |
+| Interfejs CLI | [specs/05-cli-interface.md](specs/05-cli-interface.md) | [specs/en/05-cli-interface.md](specs/en/05-cli-interface.md) |
+| Interfejs GUI (PyQt6) | [specs/06-gui-interface.md](specs/06-gui-interface.md) | [specs/en/06-gui-interface.md](specs/en/06-gui-interface.md) |
+| Menedżer Flash Add-In | [specs/07-flash-manager.md](specs/07-flash-manager.md) | [specs/en/07-flash-manager.md](specs/en/07-flash-manager.md) |
