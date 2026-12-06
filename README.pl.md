@@ -2,6 +2,14 @@
 
 # afx20 — Casio Algebra FX 2.0 / 2.0 PLUS Link
 
+[![Tests](https://github.com/kjkit/casio-algebra-fx2-link/actions/workflows/tests.yml/badge.svg)](https://github.com/kjkit/casio-algebra-fx2-link/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/kjkit/casio-algebra-fx2-link)](https://github.com/kjkit/casio-algebra-fx2-link/releases)
+[![Downloads](https://img.shields.io/github/downloads/kjkit/casio-algebra-fx2-link/total)](https://github.com/kjkit/casio-algebra-fx2-link/releases)
+[![Stars](https://img.shields.io/github/stars/kjkit/casio-algebra-fx2-link)](https://github.com/kjkit/casio-algebra-fx2-link/stargazers)
+[![License: MIT](https://img.shields.io/github/license/kjkit/casio-algebra-fx2-link)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](pyproject.toml)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6.svg)](#)
+
 Uniwersalna aplikacja dla systemu **Windows (CLI + GUI)** do dwukierunkowej komunikacji z kalkulatorami **Casio Algebra FX 2.0** (`ZX945`, ROM `1.02`) oraz **Casio Algebra FX 2.0 PLUS** (`GY350`, ROM `1.03`) za pomocą kabla **Casio SB-87** i adaptera USB-RS232 (np. Digitus Prolific PL2303GT).
 
 > Projekt (analiza protokołu, implementacja i testy) powstał przy wykorzystaniu modelu AI **Gemini** firmy Google w metodyce **SDD (Spec-Driven Development)** — pełne specyfikacje znajdują się w `specs/`, testy kontraktowe w `tests/`, a kod w `src/afx20/`.
