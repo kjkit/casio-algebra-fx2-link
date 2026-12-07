@@ -81,9 +81,17 @@ pytest -v
 ```
 Gotowe pliki wykonywalne pojawią się w katalogu `dist/` (`afx20-gui.exe` oraz `afx20.exe`).
 
+> [!WARNING]
+> **Bezpieczeństwo pamięci Flash (używasz na własną odpowiedzialność):**
+> Wszelkie operacje na pamięci Flash kalkulatora (dyski użytkownika `L:`–`Q:` oraz rejestr `INF1`) wykonujesz **na własną odpowiedzialność**.
+> Kalkulatory Casio Algebra FX mają wbudowane zabezpieczenie: po nieudanym lub przerwanym zapisie na dysku **kalkulator może automatycznie wyczyścić całą pamięć dysków użytkownika oraz wgrane programy**, pozostawiając nienaruszone wyłącznie fabryczne moduły wgrane domyślnie (`A:`–`K:`).
+> Przed operacjami na pamięci Flash zawsze wykonaj kopię zapasową pamięci (`.cat`) oraz `INF1` (`Zrzut INF1 (Menu)`).
+
 ---
 
 ## Dokumentacja i specyfikacje (SDD)
+
+* **[Instrukcja obsługi — GUI i CLI (USER_GUIDE.pl.md)](USER_GUIDE.pl.md)** | **[English Guide (USER_GUIDE.md)](USER_GUIDE.md)**
 
 | Moduł | Polski | English |
 | :--- | :--- | :--- |
