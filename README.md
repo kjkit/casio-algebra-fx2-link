@@ -81,9 +81,17 @@ pytest -v
 ```
 Standalone executables (`afx20-gui.exe` and `afx20.exe`) will be created in `dist/`.
 
+> [!WARNING]
+> **Flash Memory Safety (Use at Your Own Risk):**
+> All operations on calculator Flash memory (`L:`–`Q:` user drives and `INF1` menu registry) are performed **at your own risk**.
+> Casio Algebra FX calculators include a built-in safety mechanism: if a Flash write fails, is interrupted, or corrupts a drive, **the calculator may automatically wipe all user Flash drives and user programs in Main Memory**, leaving only the factory built-in ROM modules (`A:`–`K:`) intact.
+> Always back up your Main Memory (`.cat`) and `INF1` (`Dump INF1 (Menu)`) before modifying Flash.
+
 ---
 
 ## Documentation & Specifications (SDD)
+
+* **[User Guide — GUI & CLI (USER_GUIDE.md)](USER_GUIDE.md)** | **[Polska instrukcja (USER_GUIDE.pl.md)](USER_GUIDE.pl.md)**
 
 | Module | English | Polski |
 | :--- | :--- | :--- |
