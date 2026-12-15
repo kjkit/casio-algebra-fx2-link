@@ -96,6 +96,18 @@ Standalone executables (`afx20-gui.exe` and `afx20.exe`) will be created in `dis
 
 ## Screenshots & Connection
 
+```mermaid
+flowchart LR
+    PC["PC (Windows)\nafx20 CLI / PyQt6 GUI"]
+    USB["USB-RS232 Adapter\n(e.g. Digitus PL2303GT)"]
+    SB87["Casio SB-87 Cable\nDTR=1, RTS=0 (MAX232 power)\n38400 bps 8N2 | TX 1 B / 2 ms"]
+    CALC["Casio Algebra FX 2.0 / PLUS\n2.5 mm TRS (TXD, RXD, GND)\nLINK -> RECV / TRAN"]
+
+    PC <-->|"USB"| USB
+    USB <-->|"DB9 RS-232"| SB87
+    SB87 <-->|"TTL UART (SYN / DC3 / CAS100)"| CALC
+```
+
 <p align="center">
   <img src="docs/images/connected_setup_clean.jpg" alt="Connected Casio Algebra FX 2.0 PLUS during transfer via SB-87 and Digitus USB-RS232" width="760" /><br />
   <em>Active transfer connection: Casio Algebra FX 2.0 PLUS + SB-87 cable + Digitus DA-70167 USB-RS232 adapter.</em>
