@@ -37,5 +37,7 @@ soft/
 docs/*
 !docs/images/
 docs/images/*
-!docs/images/hardware_setup.jpg
+!docs/images/hardware_setup_clean.jpg
+!docs/images/connected_setup_clean.jpg
+!docs/images/gui_flash_manager.png
 project_addin/

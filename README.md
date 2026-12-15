@@ -15,7 +15,7 @@ Universal **Windows (CLI + GUI)** application for bidirectional communication wi
 > This project (protocol analysis, implementation, and contract tests) was developed with the assistance of Google's **Gemini** AI model using **SDD (Spec-Driven Development)** — specifications live in `specs/`, tests in `tests/`, and source code in `src/afx20/`.
 
 <p align="center">
-  <img src="docs/images/hardware_setup.jpg" alt="Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, SB-87 cable, and Digitus USB-RS232 adapter" width="760" /><br />
+  <img src="docs/images/hardware_setup_clean.jpg" alt="Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, SB-87 cable, and Digitus USB-RS232 adapter" width="760" /><br />
   <em>Test hardware: Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, Casio SB-87 cable, and Digitus DA-70167 USB-RS232 adapter.</em>
 </p>
 
@@ -91,6 +91,32 @@ Standalone executables (`afx20-gui.exe` and `afx20.exe`) will be created in `dis
 > All operations on calculator Flash memory (`L:`–`Q:` user drives and `INF1` menu registry) are performed **at your own risk**.
 > Casio Algebra FX calculators include a built-in safety mechanism: if a Flash write fails, is interrupted, or corrupts a drive, **the calculator may automatically wipe all user Flash drives and user programs in Main Memory**, leaving only the factory built-in ROM modules (`A:`–`K:`) intact.
 > Always back up your Main Memory (`.cat`) and `INF1` (`Dump INF1 (Menu)`) before modifying Flash.
+
+---
+
+## Screenshots & Connection
+
+```mermaid
+flowchart LR
+    PC["PC (Windows)\nafx20 CLI / PyQt6 GUI"]
+    USB["USB-RS232 Adapter\n(e.g. Digitus PL2303GT)"]
+    SB87["Casio SB-87 Cable\nDTR=1, RTS=0 (MAX232 power)\n38400 bps 8N2 | TX 1 B / 2 ms"]
+    CALC["Casio Algebra FX 2.0 / PLUS\n2.5 mm TRS (TXD, RXD, GND)\nLINK -> RECV / TRAN"]
+
+    PC <-->|"USB"| USB
+    USB <-->|"DB9 RS-232"| SB87
+    SB87 <-->|"TTL UART (SYN / DC3 / CAS100)"| CALC
+```
+
+<p align="center">
+  <img src="docs/images/connected_setup_clean.jpg" alt="Connected Casio Algebra FX 2.0 PLUS during transfer via SB-87 and Digitus USB-RS232" width="760" /><br />
+  <em>Active transfer connection: Casio Algebra FX 2.0 PLUS + SB-87 cable + Digitus DA-70167 USB-RS232 adapter.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/gui_flash_manager.png" alt="afx20 PyQt6 GUI — Flash Add-In Manager" width="760" /><br />
+  <em>afx20 PyQt6 GUI (Flash Add-In Manager).</em>
+</p>
 
 ---
 
