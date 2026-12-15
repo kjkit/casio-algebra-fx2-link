@@ -19,11 +19,6 @@ Uniwersalna aplikacja dla systemu **Windows (CLI + GUI)** do dwukierunkowej komu
   <em>Zestaw testowy: Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, kabel Casio SB-87 oraz adapter USB-RS232 Digitus DA-70167.</em>
 </p>
 
-<p align="center">
-  <img src="docs/images/gui_flash_manager.png" alt="afx20 PyQt6 GUI — Flash Add-In Manager" width="760" /><br />
-  <em>Interfejs graficzny afx20 PyQt6 (Menedżer Flash Add-In).</em>
-</p>
-
 ---
 
 ## Główne możliwości
@@ -96,6 +91,20 @@ Gotowe pliki wykonywalne pojawią się w katalogu `dist/` (`afx20-gui.exe` oraz 
 > Wszelkie operacje na pamięci Flash kalkulatora (dyski użytkownika `L:`–`Q:` oraz rejestr `INF1`) wykonujesz **na własną odpowiedzialność**.
 > Kalkulatory Casio Algebra FX mają wbudowane zabezpieczenie: po nieudanym lub przerwanym zapisie na dysku **kalkulator może automatycznie wyczyścić całą pamięć dysków użytkownika oraz wgrane programy**, pozostawiając nienaruszone wyłącznie fabryczne moduły wgrane domyślnie (`A:`–`K:`).
 > Przed operacjami na pamięci Flash zawsze wykonaj kopię zapasową pamięci (`.cat`) oraz `INF1` (`Zrzut INF1 (Menu)`).
+
+---
+
+## Zrzuty ekranu i połączenie
+
+<p align="center">
+  <img src="docs/images/connected_setup_clean.jpg" alt="Podłączony Casio Algebra FX 2.0 PLUS podczas transmisji przez SB-87 i Digitus USB-RS232" width="760" /><br />
+  <em>Aktywne połączenie podczas transmisji: Casio Algebra FX 2.0 PLUS + kabel SB-87 + adapter USB-RS232 Digitus DA-70167.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/gui_flash_manager.png" alt="afx20 PyQt6 GUI — Flash Add-In Manager" width="760" /><br />
+  <em>Interfejs graficzny afx20 PyQt6 (Menedżer Flash Add-In).</em>
+</p>
 
 ---
 
