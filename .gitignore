@@ -34,5 +34,8 @@ Knowledge.md
 *.bin
 pliki_bin_cat/
 soft/
-docs/
+docs/*
+!docs/images/
+docs/images/*
+!docs/images/hardware_setup.jpg
 project_addin/

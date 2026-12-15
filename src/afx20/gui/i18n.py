@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 TRANSLATIONS: dict[str, dict[str, str]] = {
@@ -75,6 +76,77 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "ctx_erase": "Usuń dysk {drive}:",
         "status_ready": "Gotowy",
         "status_running": "Trwa operacja...",
+        "status_cancelling": "Anulowanie...",
+        "status_cancelled": "Operacja anulowana",
+        "cancelled_log": "Operacja anulowana przez użytkownika.",
+        "no_com_ports": "Brak portów COM",
+        "invalid_com_port": "Nie wybrano poprawnego portu COM.",
+        "port_com_title": "Port COM",
+        "busy_title": "Zajęty",
+        "busy_msg": "Inna operacja na porcie trwa.",
+        "error_prefix": "BŁĄD: {err}",
+        "last_steps": "Ostatnie kroki:",
+        "comm_error_title": "Błąd komunikacji",
+        "file_error_title": "Błąd pliku",
+        "success_title": "Sukces",
+        "data_title": "Dane",
+        "cat_title": "CAT",
+        "cat_empty_msg": "Brak obiektów w pliku .cat.",
+        "save_backup_title": "Zapisz Backup",
+        "select_backup_title": "Wybierz Backup",
+        "waiting_casio": "Oczekiwanie na obiekt z Casio ({port})...",
+        "no_object_recv": "Nie odebrano żadnego obiektu z kalkulatora.",
+        "saved_summary_to": "Zapisano {summary} do {path}",
+        "sending_cas100": "Wysyłanie {count} obiekt(ów) CAS100...",
+        "sent_cas100_done": "Zakończono wysyłanie CAS100.",
+        "sending_item": "Wysyłanie {name}...",
+        "sent_item": "Wysłano {name}",
+        "sent_objects_done": "Wysłano {count} obiekt(ów).",
+        "no_program_recv": "Nie odebrano żadnego programu.",
+        "sent_program": "Wysłano program {name} ({size} B)",
+        "open_basic_title": "Otwórz BASIC",
+        "save_basic_title": "Zapisz BASIC",
+        "import_csv_title": "Importuj CSV",
+        "export_csv_title": "Eksportuj CSV",
+        "no_data_recv": "Nie odebrano żadnych danych z kalkulatora.",
+        "sent_data": "Wysłano {kind} {name} ({size} B)",
+        "sniffer_stopped": "Sniffer zatrzymany.",
+        "save_log_title": "Zapisz log",
+        "erase_method_fill_ff": "Nadpisanie 0xFF (ADN1 — bezpieczne)",
+        "flash_model_fmt": "Kalkulator: {model} | ROM {rom} | {baud} bps ({parity})",
+        "mdl1_read_log": "Odczytano MDL1: {model} ROM {rom}.",
+        "save_inf1_title": "Zapisz kopię Menu Głównego (INF1)",
+        "saved_inf1_log": "Zapisano kopię INF1 ({size} B) do {path}.",
+        "dump_drive_title": "Zapisz zrzut dysku {letter}:",
+        "saved_drive_log": "Zapisano {size} B z dysku {letter}: do {path}",
+        "select_addin_title": "Wybierz Add-In na dysk {letter}:",
+        "not_enough_drives_title": "Za mało wolnych dysków",
+        "not_enough_drives_msg": "Plik {name} wymaga {req} kolejnych dysków, a od {letter}: dostępne są tylko {avail}. Wybierz wcześniejszy dysk startowy.",
+        "icon_bmp": "ikona BMP z pliku",
+        "icon_auto": "ikona auto",
+        "span_overwrite_warn": "\nUWAGA: Dysk {letter}: jest częścią innej aplikacji ({name}) — nadpisanie ją uszkodzi!",
+        "confirm_flash_title": "Potwierdź zapis Flash",
+        "confirm_flash_msg": "Wgrać {file} ({fmt} → {exe}, {size} B / {sectors} sektorów, {icon_note}) na dyski: {drives}?\nPoprzednia zawartość ({drives}) zostanie nadpisana.{span_warn}",
+        "flashed_log": "Wgrano {file} ({fmt} -> {exe}) na dyski {drives} ({sectors} sektorów).",
+        "size_sectors": "{size} B ({sectors} sek.)",
+        "confirm_erase_title": "Potwierdź usunięcie dysku Flash",
+        "confirm_erase_msg": "Czy na pewno usunąć całą zawartość: {drives} (metoda: {method})?",
+        "erased_log": "Wyczyszczono {drives} ({method}).",
+        "move_drive_title": "Przenieś dysk Flash",
+        "move_drive_prompt": "Przenieść zawartość dysku {src}: na:",
+        "confirm_move_title": "Potwierdź przeniesienie",
+        "confirm_move_msg": "Przenieść zawartość dysku {src}: na {dst}:?",
+        "moved_log": "Przeniesiono dysk {src}: -> {dst}:.",
+        "from_drive_fmt": "z {src}:",
+        "status_unknown": "Nieznany",
+        "status_free": "Wolny",
+        "status_free_ff": "Wolny (0xFF)",
+        "status_occupied": "Zajęty",
+        "status_occupied_part": "Zajęty (cz. {part})",
+        "status_occupied_piece": "Zajęty (część)",
+        "status_flashed": "Wgrano",
+        "status_dumped": "Zgrano",
+        "status_moved": "Przeniesiono",
     },
     "en": {
         "window_title": "afx20 — Casio Algebra FX 2.0 / 2.0 PLUS Link v{version}",
@@ -146,6 +218,77 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "ctx_erase": "Erase drive {drive}:",
         "status_ready": "Ready",
         "status_running": "Operation in progress...",
+        "status_cancelling": "Cancelling...",
+        "status_cancelled": "Operation cancelled",
+        "cancelled_log": "Operation cancelled by user.",
+        "no_com_ports": "No COM ports",
+        "invalid_com_port": "No valid COM port selected.",
+        "port_com_title": "COM Port",
+        "busy_title": "Busy",
+        "busy_msg": "Another port operation is already in progress.",
+        "error_prefix": "ERROR: {err}",
+        "last_steps": "Last steps:",
+        "comm_error_title": "Communication Error",
+        "file_error_title": "File Error",
+        "success_title": "Success",
+        "data_title": "Data",
+        "cat_title": "CAT",
+        "cat_empty_msg": "No objects found in .cat file.",
+        "save_backup_title": "Save Backup",
+        "select_backup_title": "Select Backup",
+        "waiting_casio": "Waiting for object from Casio ({port})...",
+        "no_object_recv": "No object received from the calculator.",
+        "saved_summary_to": "Saved {summary} to {path}",
+        "sending_cas100": "Sending {count} CAS100 object(s)...",
+        "sent_cas100_done": "CAS100 transfer complete.",
+        "sending_item": "Sending {name}...",
+        "sent_item": "Sent {name}",
+        "sent_objects_done": "Sent {count} object(s).",
+        "no_program_recv": "No program received.",
+        "sent_program": "Sent program {name} ({size} B)",
+        "open_basic_title": "Open BASIC",
+        "save_basic_title": "Save BASIC",
+        "import_csv_title": "Import CSV",
+        "export_csv_title": "Export CSV",
+        "no_data_recv": "No data received from the calculator.",
+        "sent_data": "Sent {kind} {name} ({size} B)",
+        "sniffer_stopped": "Sniffer stopped.",
+        "save_log_title": "Save Log",
+        "erase_method_fill_ff": "Fill 0xFF (ADN1 — safe)",
+        "flash_model_fmt": "Calculator: {model} | ROM {rom} | {baud} bps ({parity})",
+        "mdl1_read_log": "Read MDL1: {model} ROM {rom}.",
+        "save_inf1_title": "Save Main Menu Backup (INF1)",
+        "saved_inf1_log": "Saved INF1 backup ({size} B) to {path}.",
+        "dump_drive_title": "Save Drive {letter}: Dump",
+        "saved_drive_log": "Saved {size} B from drive {letter}: to {path}",
+        "select_addin_title": "Select Add-In for Drive {letter}:",
+        "not_enough_drives_title": "Not Enough Free Drives",
+        "not_enough_drives_msg": "File {name} requires {req} consecutive drives, but only {avail} are available starting from {letter}:. Choose an earlier start drive.",
+        "icon_bmp": "BMP icon from file",
+        "icon_auto": "auto icon",
+        "span_overwrite_warn": "\nWARNING: Drive {letter}: is part of another application ({name}) — overwriting it will corrupt it!",
+        "confirm_flash_title": "Confirm Flash Write",
+        "confirm_flash_msg": "Flash {file} ({fmt} → {exe}, {size} B / {sectors} sectors, {icon_note}) to drives: {drives}?\nPrevious contents ({drives}) will be overwritten.{span_warn}",
+        "flashed_log": "Flashed {file} ({fmt} -> {exe}) to drives {drives} ({sectors} sectors).",
+        "size_sectors": "{size} B ({sectors} sec.)",
+        "confirm_erase_title": "Confirm Flash Drive Erase",
+        "confirm_erase_msg": "Are you sure you want to erase all contents of: {drives} (method: {method})?",
+        "erased_log": "Erased {drives} ({method}).",
+        "move_drive_title": "Move Flash Drive",
+        "move_drive_prompt": "Move contents of drive {src}: to:",
+        "confirm_move_title": "Confirm Move",
+        "confirm_move_msg": "Move contents of drive {src}: to {dst}:?",
+        "moved_log": "Moved drive {src}: -> {dst}:.",
+        "from_drive_fmt": "from {src}:",
+        "status_unknown": "Unknown",
+        "status_free": "Free",
+        "status_free_ff": "Free (0xFF)",
+        "status_occupied": "Occupied",
+        "status_occupied_part": "Occupied (pt. {part})",
+        "status_occupied_piece": "Occupied (part)",
+        "status_flashed": "Flashed",
+        "status_dumped": "Dumped",
+        "status_moved": "Moved",
     },
 }
 
@@ -155,3 +298,133 @@ def tr(lang: str, key: str, **kwargs: Any) -> str:
     table = TRANSLATIONS.get(lang) or TRANSLATIONS["pl"]
     tmpl = table.get(key) or TRANSLATIONS["pl"].get(key) or key
     return tmpl.format(**kwargs) if kwargs else tmpl
+
+
+_STATUS_TO_KEY: dict[str, str] = {
+    "Nieznany": "status_unknown",
+    "Unknown": "status_unknown",
+    "Wolny": "status_free",
+    "Free": "status_free",
+    "Wolny (0xFF)": "status_free_ff",
+    "Free (0xFF)": "status_free_ff",
+    "Zajęty": "status_occupied",
+    "Occupied": "status_occupied",
+    "Zajęty (część)": "status_occupied_piece",
+    "Occupied (part)": "status_occupied_piece",
+    "Wgrano": "status_flashed",
+    "Flashed": "status_flashed",
+    "Zgrano": "status_dumped",
+    "Dumped": "status_dumped",
+    "Przeniesiono": "status_moved",
+    "Moved": "status_moved",
+}
+
+_PART_RE = re.compile(r"^(?:Zajęty \(cz\. |Occupied \(pt\. )(\d+)\)$")
+
+
+def tr_drive_status(lang: str, raw_status: str) -> str:
+    """Translate a canonical or localized Flash drive status string."""
+    key = _STATUS_TO_KEY.get(raw_status)
+    if key:
+        return tr(lang, key)
+    m = _PART_RE.match(raw_status)
+    if m:
+        return tr(lang, "status_occupied_part", part=m.group(1))
+    return raw_status
+
+
+def tr_drive_name(lang: str, raw_name: str) -> str:
+    """Translate embedded Polish drive-span fragments inside a drive name/label."""
+    if lang == "pl" or not raw_name or raw_name == "-":
+        return raw_name
+    out = re.sub(r"\(cz\. (\d+)\)", r"(pt. \1)", raw_name)
+    out = re.sub(r"\(z ([L-Q]:)\)", r"(from \1)", out)
+    out = re.sub(r"^z ([L-Q]:)$", r"from \1", out)
+    return out
+
+
+_EN_EXACT_MSGS: dict[str, str] = {
+    "Wysyłanie END1...": "Sending END1...",
+    "Odczyt informacji Flash zakończony.": "Flash info scan complete.",
+    "Brak zainstalowanych Add-Inów na dyskach L:-Q:.": "No user Add-Ins installed on drives L:-Q:.",
+}
+
+_EN_REGEX_MSGS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"^END1 wysłany \((.+)\)$"), r"END1 sent (\1)"),
+    (re.compile(r"^Wysyłanie nagłówka (.+)\.\.\.$"), r"Sending header \1..."),
+    (re.compile(r"^Wysyłanie danych (.+) \((\d+) B\)\.\.\.$"), r"Sending data \1 (\2 B)..."),
+    (re.compile(r"^Wysłano sektor (\d+)/(\d+) \(([L-Q]:)\)$"), r"Sent sector \1/\2 (\3)"),
+    (re.compile(r"^Wysłano sektor INF1 (\d+)/(\d+)$"), r"Sent INF1 sector \1/\2"),
+    (re.compile(r"^Wysłano sektor (\d+)/(\d+)\.\.\.$"), r"Sent sector \1/\2..."),
+    (re.compile(r"^Wysłano sektor (\d+)/(\d+)$"), r"Sent sector \1/\2"),
+    (re.compile(r"^Wysyłanie sektora (\d+)/(\d+)\.\.\.$"), r"Sending sector \1/\2..."),
+    (re.compile(r"^Wysłano (.+)$"), r"Sent \1"),
+    (re.compile(r"^Wykryto: (.+)$"), r"Detected: \1"),
+    (re.compile(r"^Odpowiedź INF1 \((.+)\): (.+)$"), r"INF1 reply (\1): \2"),
+    (re.compile(r"^Odbieranie INF1 \((\d+) B\)\.\.\.$"), r"Receiving INF1 (\1 B)..."),
+    (
+        re.compile(r"^INF1 \((\d+) B\): pusty \(same 0xFF — brak zainstalowanych Add-Inów\)$"),
+        r"INF1 (\1 B): empty (all 0xFF — no Add-Ins installed)",
+    ),
+    (
+        re.compile(r"^INF1 \((\d+) B\): wykryto (\d+) aplikacji ROM \((.+)\)$"),
+        r"INF1 (\1 B): detected \2 ROM apps (\3)",
+    ),
+    (re.compile(r"^Add-Iny użytkownika \(L:-Q:\): (.+)$"), r"User Add-Ins (L:-Q:): \1"),
+    (re.compile(r"^Pominięto odczyt BPB ([L-Q]:) \((.+)\)$"), r"Skipped BPB read for \1 (\2)"),
+    (
+        re.compile(r"^Wykryto aplikację wielodyskową: (.+) na ([L-Q]:) \((\d+) dyski / (\d+) KB\)$"),
+        r"Detected multi-drive Add-In: \1 on \2 (\3 drives / \4 KB)",
+    ),
+    (
+        re.compile(r"^INF1 niedostępne \((.+)\) — zachowano dane MDL1$"),
+        r"INF1 unavailable (\1) — kept MDL1 data",
+    ),
+    (
+        re.compile(r"^Żądanie odczytu dysku ([L-Q]:) \((.+)\)\.\.\.$"),
+        r"Requesting drive \1 read (\2)...",
+    ),
+    (re.compile(r"^Nagłówek odpowiedzi: (.+)$"), r"Response header: \1"),
+    (re.compile(r"^Odbieranie ([L-Q]:) \((\d+) B\)\.\.\.$"), r"Receiving \1 (\2 B)..."),
+    (
+        re.compile(r"^Wyodrębniono dysk ([L-Q]:) \(offset (0x[0-9A-Fa-f]+), (\d+) B\)\.$"),
+        r"Extracted drive \1 (offset \2, \3 B).",
+    ),
+    (
+        re.compile(r"^Odebrano sektor (\d+)/(\d+) \(([L-Q]:)\)$"),
+        r"Received sector \1/\2 (\3)",
+    ),
+    (
+        re.compile(
+            r"^Wysyłanie nagłówka ADN1 INF1 \((\d+) B\) — oczekiwanie na skasowanie sektora Flash i ACK \(do 15 s\)\.\.\.$"
+        ),
+        r"Sending ADN1 INF1 header (\1 B) — waiting for Flash sector erase and ACK (up to 15 s)...",
+    ),
+    (
+        re.compile(
+            r"^Wysyłanie nagłówka ADN1 ([A-Z0-9]+) dla ([L-Q]:) \((\d+) sek\., (\d+) B\) — oczekiwanie na skasowanie sektora Flash i ACK \(do 15 s\)\.\.\.$"
+        ),
+        r"Sending ADN1 \1 header for \2 (\3 sec., \4 B) — waiting for Flash sector erase and ACK (up to 15 s)...",
+    ),
+    (
+        re.compile(r"^Czyszczenie dysku ([L-Q]:) \((.+)\) przez FCL1\.\.\.$"),
+        r"Erasing drive \1 (\2) via FCL1...",
+    ),
+    (re.compile(r"^Wyczyszczono dysk ([L-Q]:)\.$"), r"Erased drive \1."),
+    (re.compile(r"^Przenoszenie dysku ([L-Q]:) -> ([L-Q]:)\.\.\.$"), r"Moving drive \1 -> \2..."),
+    (re.compile(r"^Przeniesiono dysk ([L-Q]:) -> ([L-Q]:)\.$"), r"Moved drive \1 -> \2."),
+)
+
+
+def translate_backend_msg(lang: str, msg: str) -> str:
+    """Translate progress/log messages emitted by transport/flash backends."""
+    if lang == "pl" or not msg:
+        return msg
+    exact = _EN_EXACT_MSGS.get(msg)
+    if exact is not None:
+        return exact
+    for pattern, repl in _EN_REGEX_MSGS:
+        new_msg, count = pattern.subn(repl, msg, count=1)
+        if count:
+            return new_msg
+    return msg

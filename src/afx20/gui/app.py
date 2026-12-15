@@ -5,6 +5,7 @@ from __future__ import annotations
 import struct
 import sys
 import time
+from contextlib import contextmanager
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -84,7 +85,7 @@ from afx20.transport import (
     SniffEvent,
     format_hexdump,
 )
-from afx20.gui.i18n import tr
+from afx20.gui.i18n import tr, tr_drive_name, tr_drive_status, translate_backend_msg
 from afx20.gui.icons import action_icon, app_icon, tab_icon
 from afx20.gui.widgets import (
     DARK_STYLESHEET,
@@ -110,6 +111,8 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(app_icon())
         self.setAcceptDrops(True)
         self._worker: SerialWorker | None = None
+        self._active_transport: SerialTransport | None = None
+        self._last_model_info: Any = None
         self._last_steps: list[str] = []
         self._active_log_target: str = "transfer"
         self._last_inf1: bytes = b""
@@ -454,7 +457,9 @@ class MainWindow(QMainWindow):
         self.erase_method_label = QLabel(tr(self._lang, "erase_method_label"))
         adv_opt.addWidget(self.erase_method_label)
         self.flash_erase_method_combo = QComboBox()
-        self.flash_erase_method_combo.addItem("Nadpisanie 0xFF (ADN1 — bezpieczne)", userData="fill_ff")
+        self.flash_erase_method_combo.addItem(
+            tr(self._lang, "erase_method_fill_ff"), userData="fill_ff"
+        )
         adv_opt.addWidget(self.flash_erase_method_combo)
 
         self.frame_byte_label = QLabel(tr(self._lang, "frame_byte_label"))
@@ -496,8 +501,12 @@ class MainWindow(QMainWindow):
             seg = DRIVE_TO_SEGMENT[letter].decode("ascii")
             self.flash_table.setItem(row_idx, 0, QTableWidgetItem(f"{letter}:"))
             self.flash_table.setItem(row_idx, 1, QTableWidgetItem(seg))
-            self.flash_table.setItem(row_idx, 2, QTableWidgetItem("Nieznany"))
-            self.flash_table.setItem(row_idx, 3, QTableWidgetItem("-"))
+            st_item = QTableWidgetItem(tr_drive_status(self._lang, "Nieznany"))
+            st_item.setData(Qt.ItemDataRole.UserRole, "Nieznany")
+            nm_item = QTableWidgetItem("-")
+            nm_item.setData(Qt.ItemDataRole.UserRole, "-")
+            self.flash_table.setItem(row_idx, 2, st_item)
+            self.flash_table.setItem(row_idx, 3, nm_item)
             self.flash_table.setItem(row_idx, 4, QTableWidgetItem("-"))
         self.flash_table.cellClicked.connect(
             lambda r, _c: self.flash_drive_combo.setCurrentIndex(r)
@@ -585,12 +594,12 @@ class MainWindow(QMainWindow):
         if prolific_idx >= 0:
             self.port_combo.setCurrentIndex(prolific_idx)
         if self.port_combo.count() == 0:
-            self.port_combo.addItem("Brak portów COM", userData="")
+            self.port_combo.addItem(tr(self._lang, "no_com_ports"), userData="")
 
     def _current_config(self, timeout: float = 5.0) -> SerialConfig:
         port = self.port_combo.currentData()
         if not port:
-            raise ValueError("Nie wybrano poprawnego portu COM.")
+            raise ValueError(tr(self._lang, "invalid_com_port"))
         baud = int(self.baud_combo.currentText())
         stopbits = int(self.stopbits_combo.currentText())
         parity = self.parity_combo.currentText()
@@ -676,8 +685,24 @@ class MainWindow(QMainWindow):
         self.send_data_btn.setText(tr(self._lang, "send_casio_btn"))
         self.clear_data_btn.setText(tr(self._lang, "clear_btn"))
 
-        if self.flash_model_label.text().startswith(("Kalkulator: nieodczytany", "Calculator: not scanned")):
+        if self.port_combo.count() == 1 and not self.port_combo.itemData(0):
+            self.port_combo.setItemText(0, tr(self._lang, "no_com_ports"))
+        if hasattr(self, "_last_model_info") and self._last_model_info is not None:
+            m = self._last_model_info
+            self.flash_model_label.setText(
+                tr(
+                    self._lang,
+                    "flash_model_fmt",
+                    model=m.model_id,
+                    rom=m.rom_version,
+                    baud=m.baudrate,
+                    parity=m.parity,
+                )
+            )
+        elif self.flash_model_label.text().startswith(("Kalkulator: nieodczytany", "Calculator: not scanned")):
             self.flash_model_label.setText(tr(self._lang, "flash_hint_default"))
+        if self.flash_erase_method_combo.count() > 0:
+            self.flash_erase_method_combo.setItemText(0, tr(self._lang, "erase_method_fill_ff"))
         self.flash_probe_btn.setText(tr(self._lang, "scan_drives_btn"))
         self.flash_probe_btn.setToolTip(tr(self._lang, "scan_drives_tip"))
         self.flash_write_btn.setText(tr(self._lang, "install_addin_btn"))
@@ -702,6 +727,17 @@ class MainWindow(QMainWindow):
             tr(self._lang, "col_name"),
             tr(self._lang, "col_size"),
         ])
+        for r in range(len(FLASH_DRIVE_LETTERS)):
+            st_item = self.flash_table.item(r, 2)
+            if st_item is not None:
+                raw_st = st_item.data(Qt.ItemDataRole.UserRole) or st_item.text()
+                st_item.setData(Qt.ItemDataRole.UserRole, raw_st)
+                st_item.setText(tr_drive_status(self._lang, raw_st))
+            nm_item = self.flash_table.item(r, 3)
+            if nm_item is not None:
+                raw_nm = nm_item.data(Qt.ItemDataRole.UserRole) or nm_item.text()
+                nm_item.setData(Qt.ItemDataRole.UserRole, raw_nm)
+                nm_item.setText(tr_drive_name(self._lang, raw_nm))
         self._refresh_flash_mem_bar()
         self.flash_step_label.setText(tr(self._lang, "step_idle"))
         self.flash_progress.setFormat(tr(self._lang, "progress_idle"))
@@ -718,8 +754,10 @@ class MainWindow(QMainWindow):
         slots: list[tuple[str, str, str]] = []
         for r in range(len(FLASH_DRIVE_LETTERS)):
             letter = FLASH_DRIVE_LETTERS[r]
-            st = self.flash_table.item(r, 2).text() if self.flash_table.item(r, 2) else ""
-            nm = self.flash_table.item(r, 3).text() if self.flash_table.item(r, 3) else ""
+            st_item = self.flash_table.item(r, 2)
+            nm_item = self.flash_table.item(r, 3)
+            st = (st_item.data(Qt.ItemDataRole.UserRole) or st_item.text()) if st_item else ""
+            nm = (nm_item.data(Qt.ItemDataRole.UserRole) or nm_item.text()) if nm_item else ""
             slots.append((letter, st, nm))
         self.flash_mem_bar.update_slots(slots, lang=self._lang)
 
@@ -769,7 +807,7 @@ class MainWindow(QMainWindow):
         log_target: str = "transfer",
     ) -> None:
         if self._worker is not None and self._worker.isRunning():
-            QMessageBox.warning(self, "Zajęty", "Inna operacja na porcie trwa.")
+            QMessageBox.warning(self, tr(self._lang, "busy_title"), tr(self._lang, "busy_msg"))
             return
         self._active_log_target = log_target
         self._set_busy(True)
@@ -829,27 +867,53 @@ class MainWindow(QMainWindow):
         else:
             pbar.setFormat(tr(self._lang, "progress_wait", elapsed=format_duration(total_elapsed)))
         if msg:
+            msg = translate_backend_msg(self._lang, msg)
             self._last_steps.append(msg)
             log_view.appendPlainText(msg)
             if self._active_log_target == "flash":
                 self.flash_step_label.setText(msg.splitlines()[0][:96])
 
     def _on_worker_failed(self, err: str) -> None:
+        was_cancelled = self._worker is not None and self._worker.is_cancelled()
         self._set_busy(False)
         if self._op_start_time is not None:
             elapsed = max(0.0, time.monotonic() - self._op_start_time)
             pbar = self.flash_progress if self._active_log_target == "flash" else self.transfer_progress
-            pbar.setFormat(f"%p%  |  Upłynęło: {format_duration(elapsed)}")
+            pbar.setFormat(tr(self._lang, "progress_done", elapsed=format_duration(elapsed)))
             self._op_start_time = None
+        if self._active_log_target == "flash":
+            self.flash_step_label.setText(tr(self._lang, "step_idle"))
         log_view = self.flash_log if self._active_log_target == "flash" else self.transfer_log
-        log_view.appendPlainText(f"BŁĄD: {err}")
+        if was_cancelled:
+            log_view.appendPlainText(tr(self._lang, "cancelled_log"))
+            self.status_bar.showMessage(tr(self._lang, "status_cancelled"))
+            return
+        log_view.appendPlainText(tr(self._lang, "error_prefix", err=err))
         trace = "\n".join(self._last_steps[-6:])
-        details = f"{err}\n\nOstatnie kroki:\n{trace}" if trace else err
-        QMessageBox.critical(self, "Błąd komunikacji", details)
+        details = f"{err}\n\n{tr(self._lang, 'last_steps')}\n{trace}" if trace else err
+        QMessageBox.critical(self, tr(self._lang, "comm_error_title"), details)
+
+    @contextmanager
+    def _open_transport(self, cfg: SerialConfig):
+        tr_dev = SerialTransport(cfg)
+        self._active_transport = tr_dev
+        try:
+            with tr_dev:
+                if self._worker is not None and self._worker.is_cancelled():
+                    tr_dev.abort()
+                yield tr_dev
+        finally:
+            if self._active_transport is tr_dev:
+                self._active_transport = None
 
     def cancel_worker(self) -> None:
         if self._worker is not None and self._worker.isRunning():
             self._worker.cancel()
+            self.cancel_btn.setEnabled(False)
+            self.status_bar.showMessage(tr(self._lang, "status_cancelling"))
+            tr_dev = self._active_transport
+            if tr_dev is not None:
+                tr_dev.abort()
 
     def _append_sniff_event(self, ev: SniffEvent) -> None:
         ts = datetime.fromtimestamp(ev.timestamp).strftime("%H:%M:%S.%f")[:-3]
@@ -870,7 +934,7 @@ class MainWindow(QMainWindow):
 
     def _on_backup(self) -> None:
         path_str, _ = QFileDialog.getSaveFileName(
-            self, "Zapisz Backup", "backup.cat", "Casio Backup (*.cat *.fxi)"
+            self, tr(self._lang, "save_backup_title"), "backup.cat", "Casio Backup (*.cat *.fxi)"
         )
         if not path_str:
             return
@@ -878,31 +942,32 @@ class MainWindow(QMainWindow):
         try:
             cfg = self._current_config(timeout=1.0)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
 
-        self.transfer_log.appendPlainText(f"Oczekiwanie na obiekt z Casio ({cfg.port})...")
+        lang = self._lang
+        self.transfer_log.appendPlainText(tr(lang, "waiting_casio", port=cfg.port))
 
         def task(should_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                received = tr.receive_cas100_objects(
+            with self._open_transport(cfg) as tr_dev:
+                received = tr_dev.receive_cas100_objects(
                     should_cancel=should_cancel, on_progress=prog
                 )
             if not received:
-                raise RuntimeError("Nie odebrano żadnego obiektu z kalkulatora.")
+                raise RuntimeError(tr(lang, "no_object_recv"))
             objs = [CasioObject(header=h, payload=p) for h, p in received]
             if out_path.suffix.lower() == ".fxi":
                 write_fxi(objs, out_path)
             else:
                 write_cat(objs, out_path)
             summary = ", ".join(f"{o.header.name!r} ({o.header.data_size} B)" for o in objs)
-            return f"Zapisano {summary} do {out_path}"
+            return tr(lang, "saved_summary_to", summary=summary, path=out_path)
 
         self._start_worker(task, lambda msg: self.transfer_log.appendPlainText(msg))
 
     def _on_restore(self) -> None:
         path_str, _ = QFileDialog.getOpenFileName(
-            self, "Wybierz Backup", "", "Casio Backup (*.cat *.fxi)"
+            self, tr(self._lang, "select_backup_title"), "", "Casio Backup (*.cat *.fxi)"
         )
         if not path_str:
             return
@@ -911,21 +976,23 @@ class MainWindow(QMainWindow):
             cfg = self._current_config()
             objs = read_fxi(in_path) if in_path.suffix.lower() == ".fxi" else read_cat(in_path)
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.critical(self, "Błąd pliku", str(exc))
+            QMessageBox.critical(self, tr(self._lang, "file_error_title"), str(exc))
             return
 
+        lang = self._lang
+
         def task(_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
+            with self._open_transport(cfg) as tr_dev:
                 if objs and isinstance(objs[0].header, Cas100Header):
-                    prog(0, len(objs), f"Wysyłanie {len(objs)} obiekt(ów) CAS100...")
-                    tr.send_cas100_objects([(o.header, o.payload) for o in objs], on_progress=prog)
-                    prog(len(objs), len(objs), "Zakończono wysyłanie CAS100.")
+                    prog(0, len(objs), tr(lang, "sending_cas100", count=len(objs)))
+                    tr_dev.send_cas100_objects([(o.header, o.payload) for o in objs], on_progress=prog)
+                    prog(len(objs), len(objs), tr(lang, "sent_cas100_done"))
                 else:
                     for idx, obj in enumerate(objs, start=1):
-                        prog(idx - 1, len(objs), f"Wysyłanie {obj.header.name!r}...")
-                        tr.send_object(obj.header, obj.payload)
-                        prog(idx, len(objs), f"Wysłano {obj.header.name!r}")
-            return f"Wysłano {len(objs)} obiekt(ów)."
+                        prog(idx - 1, len(objs), tr(lang, "sending_item", name=repr(obj.header.name)))
+                        tr_dev.send_object(obj.header, obj.payload)
+                        prog(idx, len(objs), tr(lang, "sent_item", name=repr(obj.header.name)))
+            return tr(lang, "sent_objects_done", count=len(objs))
 
         self._start_worker(task, lambda msg: self.transfer_log.appendPlainText(msg))
 
@@ -936,15 +1003,18 @@ class MainWindow(QMainWindow):
         if letter not in FLASH_DRIVE_LETTERS:
             return
         idx = FLASH_DRIVE_LETTERS.index(letter)
-        st_item = QTableWidgetItem(status)
-        if status.startswith("Zajęty (cz."):
+        st_item = QTableWidgetItem(tr_drive_status(self._lang, status))
+        st_item.setData(Qt.ItemDataRole.UserRole, status)
+        if status.startswith(("Zajęty (cz.", "Occupied (pt.", "Occupied (part)")):
             st_item.setForeground(QColor("#e5a93c"))
-        elif status in ("Zajęty", "Wgrano", "Zgrano", "Przeniesiono"):
+        elif status in ("Zajęty", "Wgrano", "Zgrano", "Przeniesiono", "Occupied", "Flashed", "Dumped", "Moved"):
             st_item.setForeground(QColor("#8ab4f8"))
-        elif status.startswith("Wolny"):
+        elif status.startswith(("Wolny", "Free")):
             st_item.setForeground(QColor("#6aab73"))
+        nm_item = QTableWidgetItem(tr_drive_name(self._lang, name))
+        nm_item.setData(Qt.ItemDataRole.UserRole, name)
         self.flash_table.setItem(idx, 2, st_item)
-        self.flash_table.setItem(idx, 3, QTableWidgetItem(name))
+        self.flash_table.setItem(idx, 3, nm_item)
         self.flash_table.setItem(idx, 4, QTableWidgetItem(size_text))
         self._refresh_flash_mem_bar()
 
@@ -952,31 +1022,38 @@ class MainWindow(QMainWindow):
         try:
             cfg = self._current_config(timeout=2.0)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
 
         def task(should_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                return FlashManager(tr).probe(on_progress=prog, should_cancel=should_cancel)
+            with self._open_transport(cfg) as tr_dev:
+                return FlashManager(tr_dev).probe(on_progress=prog, should_cancel=should_cancel)
 
         def done(info: FlashInfo) -> None:
             self._last_inf1 = info.raw_inf1
+            self._last_model_info = info.model
             self.flash_model_label.setText(
-                f"Kalkulator: {info.model.model_id} | ROM {info.model.rom_version} | "
-                f"{info.model.baudrate} bps ({info.model.parity})"
+                tr(
+                    self._lang,
+                    "flash_model_fmt",
+                    model=info.model.model_id,
+                    rom=info.model.rom_version,
+                    baud=info.model.baudrate,
+                    parity=info.model.parity,
+                )
             )
             for slot in info.slots:
                 size_txt = f"{slot.size_bytes // 1024} KB" if slot.size_bytes > 0 else "-"
                 self._update_flash_table_row(slot.letter, slot.status, slot.name or "-", size_txt)
             self.flash_log.appendPlainText(
-                f"Odczytano MDL1: {info.model.model_id} ROM {info.model.rom_version}."
+                tr(self._lang, "mdl1_read_log", model=info.model.model_id, rom=info.model.rom_version)
             )
 
         self._start_worker(task, done, log_target="flash")
 
     def _on_flash_dump_inf1(self) -> None:
         path_str, _ = QFileDialog.getSaveFileName(
-            self, "Zapisz kopię Menu Głównego (INF1)", "inf1_menu_backup.bin", "Binary (*.bin)"
+            self, tr(self._lang, "save_inf1_title"), "inf1_menu_backup.bin", "Binary (*.bin)"
         )
         if not path_str:
             return
@@ -984,28 +1061,36 @@ class MainWindow(QMainWindow):
         try:
             cfg = self._current_config(timeout=2.0)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
 
         def task(should_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                data = FlashManager(tr).read_inf1(on_progress=prog, should_cancel=should_cancel)
+            with self._open_transport(cfg) as tr_dev:
+                data = FlashManager(tr_dev).read_inf1(on_progress=prog, should_cancel=should_cancel)
             out_path.write_bytes(data)
             return data
 
         def done(data: bytes) -> None:
             self._last_inf1 = data
             for idx, slot in enumerate(parse_inf1_slots(data)):
-                self.flash_table.setItem(idx, 2, QTableWidgetItem(slot.status))
-                self.flash_table.setItem(idx, 3, QTableWidgetItem(slot.name or "-"))
-            self.flash_log.appendPlainText(f"Zapisano kopię INF1 ({len(data)} B) do {out_path}.")
+                st_item = QTableWidgetItem(tr_drive_status(self._lang, slot.status))
+                st_item.setData(Qt.ItemDataRole.UserRole, slot.status)
+                raw_name = slot.name or "-"
+                nm_item = QTableWidgetItem(tr_drive_name(self._lang, raw_name))
+                nm_item.setData(Qt.ItemDataRole.UserRole, raw_name)
+                self.flash_table.setItem(idx, 2, st_item)
+                self.flash_table.setItem(idx, 3, nm_item)
+            self._refresh_flash_mem_bar()
+            self.flash_log.appendPlainText(
+                tr(self._lang, "saved_inf1_log", size=len(data), path=out_path)
+            )
 
         self._start_worker(task, done, log_target="flash")
 
     def _on_flash_read(self) -> None:
         letter = self.flash_drive_combo.currentData() or "L"
         path_str, _ = QFileDialog.getSaveFileName(
-            self, f"Zapisz zrzut dysku {letter}:", f"drive_{letter}.bin", "Binary (*.bin)"
+            self, tr(self._lang, "dump_drive_title", letter=letter), f"drive_{letter}.bin", "Binary (*.bin)"
         )
         if not path_str:
             return
@@ -1013,14 +1098,15 @@ class MainWindow(QMainWindow):
         try:
             cfg = self._current_config(timeout=2.0)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
         fstart = self.flash_frame_combo.currentData() or FRAME_START
         use_req2 = self.flash_req2_check.isChecked()
+        lang = self._lang
 
         def task(should_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                data = FlashManager(tr).read_drive(
+            with self._open_transport(cfg) as tr_dev:
+                data = FlashManager(tr_dev).read_drive(
                     letter,
                     size=FLASH_DRIVE_SIZE,
                     use_req2=use_req2,
@@ -1029,7 +1115,7 @@ class MainWindow(QMainWindow):
                     should_cancel=should_cancel,
                 )
             out_path.write_bytes(data)
-            return f"Zapisano {len(data)} B z dysku {letter}: do {out_path}"
+            return tr(lang, "saved_drive_log", size=len(data), letter=letter, path=out_path)
 
         def done(msg: str) -> None:
             self._update_flash_table_row(letter, "Zgrano", out_path.name, "128 KB")
@@ -1041,7 +1127,7 @@ class MainWindow(QMainWindow):
         letter = self.flash_drive_combo.currentData() or "L"
         path_str, _ = QFileDialog.getOpenFileName(
             self,
-            f"Wybierz Add-In na dysk {letter}:",
+            tr(self._lang, "select_addin_title", letter=letter),
             self._last_dir,
             "Casio Add-In (*.cfx *.lec *.cdr *.exe *.bin);;All Files (*.*)",
         )
@@ -1060,7 +1146,7 @@ class MainWindow(QMainWindow):
             prepared = prepare_addin_payload(raw, in_path.name)
             info = inspect_addin_file(prepared.disk_image, in_path.name)
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.critical(self, "Błąd pliku", str(exc))
+            QMessageBox.critical(self, tr(self._lang, "file_error_title"), str(exc))
             return
 
         start_idx = FLASH_DRIVE_LETTERS.index(letter)
@@ -1068,9 +1154,15 @@ class MainWindow(QMainWindow):
             avail = len(FLASH_DRIVE_LETTERS) - start_idx
             QMessageBox.warning(
                 self,
-                "Za mało wolnych dysków",
-                f"Plik {in_path.name} wymaga {prepared.drive_count} kolejnych dysków, "
-                f"a od {letter}: dostępne są tylko {avail}. Wybierz wcześniejszy dysk startowy.",
+                tr(self._lang, "not_enough_drives_title"),
+                tr(
+                    self._lang,
+                    "not_enough_drives_msg",
+                    name=in_path.name,
+                    req=prepared.drive_count,
+                    letter=letter,
+                    avail=avail,
+                ),
             )
             return
 
@@ -1079,24 +1171,39 @@ class MainWindow(QMainWindow):
             for i in range(prepared.drive_count)
         ]
         drives_label = ", ".join(target_drives)
-        icon_note = "ikona BMP z pliku" if prepared.icon_bmp_76 else "ikona auto"
+        icon_note = tr(self._lang, "icon_bmp") if prepared.icon_bmp_76 else tr(self._lang, "icon_auto")
         span_warnings: list[str] = []
         for i in range(prepared.drive_count):
             row_idx = start_idx + i
             st_item = self.flash_table.item(row_idx, 2)
             nm_item = self.flash_table.item(row_idx, 3)
-            st_txt = st_item.text() if st_item else ""
+            st_raw = (st_item.data(Qt.ItemDataRole.UserRole) or st_item.text()) if st_item else ""
             nm_txt = nm_item.text() if nm_item else ""
-            if st_txt.startswith("Zajęty (cz."):
+            if st_raw.startswith(("Zajęty (cz.", "Occupied (pt.", "Occupied (part)")):
                 span_warnings.append(
-                    f"\nUWAGA: Dysk {FLASH_DRIVE_LETTERS[row_idx]}: jest częścią innej aplikacji ({nm_txt}) — nadpisanie ją uszkodzi!"
+                    tr(
+                        self._lang,
+                        "span_overwrite_warn",
+                        letter=FLASH_DRIVE_LETTERS[row_idx],
+                        name=nm_txt,
+                    )
                 )
         span_warn_txt = "".join(span_warnings)
         reply = QMessageBox.question(
             self,
-            "Potwierdź zapis Flash",
-            f"Wgrać {in_path.name} ({prepared.format_kind} → {prepared.exe_name}, {len(prepared.disk_image)} B / {info.sector_count} sektorów, {icon_note}) "
-            f"na dyski: {drives_label}?\nPoprzednia zawartość ({drives_label}) zostanie nadpisana.{span_warn_txt}",
+            tr(self._lang, "confirm_flash_title"),
+            tr(
+                self._lang,
+                "confirm_flash_msg",
+                file=in_path.name,
+                fmt=prepared.format_kind,
+                exe=prepared.exe_name,
+                size=len(prepared.disk_image),
+                sectors=info.sector_count,
+                icon_note=icon_note,
+                drives=drives_label,
+                span_warn=span_warn_txt,
+            ),
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
@@ -1107,8 +1214,8 @@ class MainWindow(QMainWindow):
         cached_inf1 = self._last_inf1 or None
 
         def task(should_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                sectors = FlashManager(tr).write_drive(
+            with self._open_transport(cfg) as tr_dev:
+                sectors = FlashManager(tr_dev).write_drive(
                     letter,
                     prepared.disk_image,
                     frame_start=fstart,
@@ -1140,17 +1247,25 @@ class MainWindow(QMainWindow):
                         drv_chr,
                         "Wgrano",
                         prepared.title or prepared.exe_name,
-                        f"{len(prepared.disk_image)} B ({sectors} sek.)",
+                        tr(self._lang, "size_sectors", size=len(prepared.disk_image), sectors=sectors),
                     )
                 else:
                     self._update_flash_table_row(
                         drv_chr,
-                        "Zajęty (część)",
+                        f"Zajęty (cz. {idx_d + 1})",
                         f"{prepared.exe_name} (cz. {idx_d + 1})",
                         "128 KB",
                     )
             self.flash_log.appendPlainText(
-                f"Wgrano {in_path.name} ({prepared.format_kind} -> {prepared.exe_name}) na dyski {drives_label} ({sectors} sektorów)."
+                tr(
+                    self._lang,
+                    "flashed_log",
+                    file=in_path.name,
+                    fmt=prepared.format_kind,
+                    exe=prepared.exe_name,
+                    drives=drives_label,
+                    sectors=sectors,
+                )
             )
 
         self._start_worker(task, done, log_target="flash")
@@ -1163,9 +1278,11 @@ class MainWindow(QMainWindow):
         while start_idx + drive_count < len(FLASH_DRIVE_LETTERS):
             st_item = self.flash_table.item(start_idx + drive_count, 2)
             nm_item = self.flash_table.item(start_idx + drive_count, 3)
-            st_txt = st_item.text() if st_item else ""
-            nm_txt = nm_item.text() if nm_item else ""
-            if st_txt.startswith("Zajęty (cz.") and (f"(z {letter}:)" in nm_txt or "(cz." in nm_txt):
+            st_raw = (st_item.data(Qt.ItemDataRole.UserRole) or st_item.text()) if st_item else ""
+            nm_raw = (nm_item.data(Qt.ItemDataRole.UserRole) or nm_item.text()) if nm_item else ""
+            if st_raw.startswith(("Zajęty (cz.", "Occupied (pt.", "Occupied (part)")) and (
+                f"(z {letter}:)" in nm_raw or f"(from {letter}:)" in nm_raw or "(cz." in nm_raw or "(pt." in nm_raw
+            ):
                 drive_count += 1
             else:
                 break
@@ -1175,23 +1292,24 @@ class MainWindow(QMainWindow):
         drives_label = ", ".join(target_drives)
         reply = QMessageBox.question(
             self,
-            "Potwierdź usunięcie dysku Flash",
-            f"Czy na pewno usunąć całą zawartość: {drives_label} (metoda: {method})?",
+            tr(self._lang, "confirm_erase_title"),
+            tr(self._lang, "confirm_erase_msg", drives=drives_label, method=method),
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
         try:
             cfg = self._current_config(timeout=15.0)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
         fstart = self.flash_frame_combo.currentData() or FRAME_START
         update_menu = self.flash_update_menu_check.isChecked()
         cached_inf1 = self._last_inf1 or None
+        lang = self._lang
 
         def task(should_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                FlashManager(tr).erase_drive(
+            with self._open_transport(cfg) as tr_dev:
+                FlashManager(tr_dev).erase_drive(
                     letter,
                     method=method,
                     frame_start=fstart,
@@ -1201,7 +1319,7 @@ class MainWindow(QMainWindow):
                     current_inf1=cached_inf1,
                     drive_count=drive_count,
                 )
-            return f"Wyczyszczono {drives_label} ({method})."
+            return tr(lang, "erased_log", drives=drives_label, method=method)
 
         def done(msg: str) -> None:
             if update_menu and self._last_inf1:
@@ -1220,31 +1338,37 @@ class MainWindow(QMainWindow):
         from PyQt6.QtWidgets import QInputDialog
 
         dst_str, ok = QInputDialog.getItem(
-            self, "Przenieś dysk Flash", f"Przenieść zawartość dysku {src}: na:", choices, 0, False
+            self,
+            tr(self._lang, "move_drive_title"),
+            tr(self._lang, "move_drive_prompt", src=src),
+            choices,
+            0,
+            False,
         )
         if not ok or not dst_str:
             return
         dst = dst_str.rstrip(":")
         reply = QMessageBox.question(
             self,
-            "Potwierdź przeniesienie",
-            f"Przenieść zawartość dysku {src}: na {dst}:?",
+            tr(self._lang, "confirm_move_title"),
+            tr(self._lang, "confirm_move_msg", src=src, dst=dst),
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
         try:
             cfg = self._current_config(timeout=15.0)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
 
         fstart = self.flash_frame_combo.currentData() or FRAME_START
         update_menu = self.flash_update_menu_check.isChecked()
         cached_inf1 = self._last_inf1 or None
+        lang = self._lang
 
         def task(_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                FlashManager(tr).move_drive(
+            with self._open_transport(cfg) as tr_dev:
+                FlashManager(tr_dev).move_drive(
                     src,
                     dst,
                     on_progress=prog,
@@ -1252,7 +1376,7 @@ class MainWindow(QMainWindow):
                     current_inf1=cached_inf1,
                     frame_start=fstart,
                 )
-            return f"Przeniesiono dysk {src}: -> {dst}:."
+            return tr(lang, "moved_log", src=src, dst=dst)
 
         def done(msg: str) -> None:
             if update_menu and self._last_inf1:
@@ -1267,14 +1391,16 @@ class MainWindow(QMainWindow):
         try:
             cfg = self._current_config(timeout=1.0)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
 
+        lang = self._lang
+
         def task(should_cancel, _prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                objects = tr.receive_cas100_objects(should_cancel=should_cancel)
+            with self._open_transport(cfg) as tr_dev:
+                objects = tr_dev.receive_cas100_objects(should_cancel=should_cancel)
             if not objects:
-                raise RuntimeError("Nie odebrano żadnego programu.")
+                raise RuntimeError(tr(lang, "no_program_recv"))
             hdr, payload = objects[0]
             raw_code = (
                 payload[len(CAS100_PROGRAM_PREFIX) :]
@@ -1294,7 +1420,7 @@ class MainWindow(QMainWindow):
         try:
             cfg = self._current_config(timeout=1.0)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
         prog_name = (self.basic_name_edit.text().strip() or "PROG1")[:8]
         tokenized = tokenize_basic(
@@ -1304,18 +1430,21 @@ class MainWindow(QMainWindow):
         )
         payload = CAS100_PROGRAM_PREFIX + tokenized
         hdr = Cas100Header(data_size=len(payload), item_type=0x01, name=prog_name)
+        lang = self._lang
 
         def task(_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                tr.send_cas100_objects([(hdr, payload)], on_progress=prog)
-            return f"Wysłano program {prog_name!r} ({len(payload)} B)"
+            with self._open_transport(cfg) as tr_dev:
+                tr_dev.send_cas100_objects([(hdr, payload)], on_progress=prog)
+            return tr(lang, "sent_program", name=repr(prog_name), size=len(payload))
 
-        self._start_worker(task, lambda msg: QMessageBox.information(self, "Sukces", msg))
+        self._start_worker(
+            task, lambda msg: QMessageBox.information(self, tr(self._lang, "success_title"), msg)
+        )
 
     def _on_open_basic_txt(self) -> None:
         path_str, _ = QFileDialog.getOpenFileName(
             self,
-            "Open BASIC",
+            tr(self._lang, "open_basic_title"),
             "",
             "Casio BASIC (*.cat *.txt);;Casio CAT (*.cat);;Text (*.txt)",
         )
@@ -1326,10 +1455,12 @@ class MainWindow(QMainWindow):
             try:
                 objs = read_cat(in_path)
             except Exception as exc:  # noqa: BLE001
-                QMessageBox.critical(self, "Error", str(exc))
+                QMessageBox.critical(self, tr(self._lang, "file_error_title"), str(exc))
                 return
             if not objs:
-                QMessageBox.warning(self, "CAT", "No objects found in .cat file.")
+                QMessageBox.warning(
+                    self, tr(self._lang, "cat_title"), tr(self._lang, "cat_empty_msg")
+                )
                 return
             obj = objs[0]
             prefix_len = (
@@ -1347,7 +1478,7 @@ class MainWindow(QMainWindow):
         prog_name = (self.basic_name_edit.text().strip() or "PROGRAM")[:8]
         path_str, _ = QFileDialog.getSaveFileName(
             self,
-            "Save BASIC",
+            tr(self._lang, "save_basic_title"),
             f"{prog_name}.cat",
             "Casio CAT (*.cat);;Text (*.txt)",
         )
@@ -1397,12 +1528,16 @@ class MainWindow(QMainWindow):
                 self.data_table.setItem(r, c, QTableWidgetItem(str(val)))
 
     def _on_import_csv(self) -> None:
-        path_str, _ = QFileDialog.getOpenFileName(self, "Importuj CSV", "", "CSV (*.csv)")
+        path_str, _ = QFileDialog.getOpenFileName(
+            self, tr(self._lang, "import_csv_title"), "", "CSV (*.csv)"
+        )
         if path_str:
             self._matrix_to_table(read_csv_matrix(Path(path_str)))
 
     def _on_export_csv(self) -> None:
-        path_str, _ = QFileDialog.getSaveFileName(self, "Eksportuj CSV", "data.csv", "CSV (*.csv)")
+        path_str, _ = QFileDialog.getSaveFileName(
+            self, tr(self._lang, "export_csv_title"), "data.csv", "CSV (*.csv)"
+        )
         if path_str:
             write_csv_matrix(self._table_to_matrix(), Path(path_str))
 
@@ -1410,16 +1545,18 @@ class MainWindow(QMainWindow):
         try:
             cfg = self._current_config(timeout=1.0)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
 
+        lang = self._lang
+
         def task(should_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                objects = tr.receive_cas100_objects(
+            with self._open_transport(cfg) as tr_dev:
+                objects = tr_dev.receive_cas100_objects(
                     should_cancel=should_cancel, on_progress=prog
                 )
             if not objects:
-                raise RuntimeError("Nie odebrano żadnych danych z kalkulatora.")
+                raise RuntimeError(tr(lang, "no_data_recv"))
             hdr, payload = objects[0]
             if hdr.item_type == 0x06:
                 return "Matrix", hdr.name, decode_cas100_matrix(payload)
@@ -1439,7 +1576,7 @@ class MainWindow(QMainWindow):
             cfg = self._current_config()
             mat = self._table_to_matrix()
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "Dane", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "data_title"), str(exc))
             return
 
         kind = self.data_kind_combo.currentText()
@@ -1453,29 +1590,37 @@ class MainWindow(QMainWindow):
             payload = encode_cas100_matrix(mat)
             hdr = Cas100Header(data_size=len(payload), item_type=0x06, name=obj_name)
 
-        def task(_cancel, prog, _sniff):
-            with SerialTransport(cfg) as tr:
-                tr.send_cas100_objects([(hdr, payload)], on_progress=prog)
-            return f"Wysłano {kind} {obj_name!r} ({len(payload)} B)"
+        lang = self._lang
 
-        self._start_worker(task, lambda msg: QMessageBox.information(self, "Sukces", msg))
+        def task(_cancel, prog, _sniff):
+            with self._open_transport(cfg) as tr_dev:
+                tr_dev.send_cas100_objects([(hdr, payload)], on_progress=prog)
+            return tr(lang, "sent_data", kind=kind, name=repr(obj_name), size=len(payload))
+
+        self._start_worker(
+            task, lambda msg: QMessageBox.information(self, tr(self._lang, "success_title"), msg)
+        )
 
     def _on_start_sniff(self) -> None:
         try:
             cfg = self._current_config(timeout=0.4)
         except ValueError as exc:
-            QMessageBox.warning(self, "Port COM", str(exc))
+            QMessageBox.warning(self, tr(self._lang, "port_com_title"), str(exc))
             return
 
+        lang = self._lang
+
         def task(should_cancel, _prog, sniff_cb):
-            with SerialTransport(cfg) as tr:
-                tr.sniff(on_event=sniff_cb, should_cancel=should_cancel)
-            return "Sniffer zatrzymany."
+            with self._open_transport(cfg) as tr_dev:
+                tr_dev.sniff(on_event=sniff_cb, should_cancel=should_cancel)
+            return tr(lang, "sniffer_stopped")
 
         self._start_worker(task, lambda msg: self.sniff_view.appendPlainText(msg))
 
     def _on_save_sniff_log(self) -> None:
-        path_str, _ = QFileDialog.getSaveFileName(self, "Zapisz log", "sniff.log", "Log (*.log *.txt)")
+        path_str, _ = QFileDialog.getSaveFileName(
+            self, tr(self._lang, "save_log_title"), "sniff.log", "Log (*.log *.txt)"
+        )
         if path_str:
             Path(path_str).write_text(self.sniff_view.toPlainText(), encoding="utf-8")
 

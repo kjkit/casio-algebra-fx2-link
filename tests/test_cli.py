@@ -48,3 +48,15 @@ def test_cli_missing_input_returns_exit_code_1(tmp_path: Path) -> None:
     missing = tmp_path / "does_not_exist.txt"
     res = runner.invoke(app, ["send-basic", "--port", "COM5", "--input", str(missing)])
     assert res.exit_code == 1
+    assert "File does not exist" in res.output
+
+
+def test_cli_lang_switch_en_default_and_pl(tmp_path: Path) -> None:
+    res_en = runner.invoke(app, ["send-basic", "--help"])
+    assert res_en.exit_code == 0
+    assert "COM port" in res_en.output
+
+    missing = tmp_path / "missing.txt"
+    res_pl = runner.invoke(app, ["--lang", "pl", "send-basic", "--port", "COM5", "--input", str(missing)])
+    assert res_pl.exit_code == 1
+    assert "Plik nie istnieje" in res_pl.output

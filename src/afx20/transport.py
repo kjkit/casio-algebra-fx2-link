@@ -347,6 +347,24 @@ class SerialTransport:
         self._port_factory = port_factory or _default_port_factory
         self._sleep = sleep_fn
         self._port: SerialPortLike | None = None
+        self._cancelled = False
+
+    def abort(self) -> None:
+        """Abort any blocking serial read/write immediately."""
+        self._cancelled = True
+        port = self._port
+        if port is not None:
+            for fn_name in ("cancel_read", "cancel_write"):
+                fn = getattr(port, fn_name, None)
+                if callable(fn):
+                    try:
+                        fn()
+                    except Exception:  # noqa: BLE001
+                        pass
+
+    def _check_cancelled(self, should_cancel: Callable[[], bool] | None = None) -> None:
+        if self._cancelled or (should_cancel is not None and should_cancel()):
+            raise TransferTimeoutError("Operation cancelled")
 
     def __enter__(self) -> "SerialTransport":
         self.open()
@@ -376,17 +394,19 @@ class SerialTransport:
 
     def open(self) -> None:
         """Open COM port and assert DTR=True, RTS=True to power SB-87 MAX232."""
+        self._check_cancelled()
         if self._port is not None and self._port.is_open:
             return
         port = self._port_factory(self.config)
+        self._port = port
         # SB-87 draws parasitic power from DTR and RTS
         port.dtr = self.config.dtr
         port.rts = self.config.rts
         self._sleep(max(self.config.stabilize_delay, MIN_STABILIZE_DELAY))
+        self._check_cancelled()
         reset_fn = getattr(port, "reset_input_buffer", None)
         if callable(reset_fn):
             reset_fn()
-        self._port = port
 
     def close(self) -> None:
         """Safely close serial port if open."""
@@ -424,14 +444,26 @@ class SerialTransport:
                 on_bytes(len(chunks), size)
         return bytes(chunks)
 
-    def handshake_as_sender(self) -> None:
+    def handshake_as_sender(
+        self, should_cancel: Callable[[], bool] | None = None
+    ) -> None:
         """Send SYN (0x16) and wait for DC3 (0x13)."""
         port = self._require_port()
+        self._check_cancelled(should_cancel)
         port.write(bytes([SYN]))
         port.flush()
         reply = port.read(1)
+        self._check_cancelled(should_cancel)
         if not reply:
-            raise TransferTimeoutError("Timed out waiting for DC3 (0x13) after SYN")
+            raise TransferTimeoutError(
+                "Timed out waiting for DC3 (0x13) after SYN — "
+                "calculator not connected, powered off, or not in LINK -> RECV mode"
+            )
+        if reply[0] == SYN:
+            raise HandshakeError(
+                "Received echoed SYN (0x16) instead of DC3 (0x13) — "
+                "check SB-87 cable or TX/RX loopback"
+            )
         if reply[0] != DC3:
             raise HandshakeError(
                 f"Expected DC3 (0x13) after SYN, got 0x{reply[0]:02X}"
@@ -443,9 +475,9 @@ class SerialTransport:
         """Wait for SYN (0x16) from calculator, then reply with DC3 (0x13)."""
         port = self._require_port()
         while True:
-            if should_cancel and should_cancel():
-                raise TransferTimeoutError("Receiver handshake cancelled")
+            self._check_cancelled(should_cancel)
             byte = port.read(1)
+            self._check_cancelled(should_cancel)
             if not byte:
                 continue
             if byte[0] == SYN:
@@ -690,22 +722,27 @@ class SerialTransport:
         return objects
 
     def cas100_handshake_as_sender(
-        self, on_log: Callable[[str], None] | None = None
+        self,
+        on_log: Callable[[str], None] | None = None,
+        should_cancel: Callable[[], bool] | None = None,
     ) -> bytes:
         """Execute CAS100 sender handshake (SYN/DC3 + MDL1 exchange) and return calculator MDL1 body."""
         port = self._require_port()
-        self.handshake_as_sender()
+        self.handshake_as_sender(should_cancel=should_cancel)
         if on_log:
             on_log("Handshake SYN/DC3 OK")
 
         self._sleep(0.1)
+        self._check_cancelled(should_cancel)
         mdl1_frame = bytes([FRAME_START]) + DEFAULT_MDL1_BODY + bytes([calculate_checksum(DEFAULT_MDL1_BODY)])
         port.write(mdl1_frame)
         port.flush()
         resp_mdl1 = self._read_cas100_frame_no_ack(CAS100_HEADER_BODY_SIZE)
+        self._check_cancelled(should_cancel)
         port.write(bytes([ACK]))
         port.flush()
         ack = port.read(1)
+        self._check_cancelled(should_cancel)
         if not ack:
             raise TransferTimeoutError("Timed out waiting for ACK after MDL1")
         if ack[0] != ACK:
@@ -733,6 +770,7 @@ class SerialTransport:
     ) -> bytes:
         """Send a CAS100 request frame (REQ1/REQ2) and read the 38-byte response header."""
         port = self._require_port()
+        self._check_cancelled(should_cancel)
         frame = bytes([FRAME_START]) + req_body + bytes([calculate_checksum(req_body)])
         if on_log:
             on_log(
@@ -741,6 +779,7 @@ class SerialTransport:
         self._write_paced(port, frame)
 
         first = port.read(1)
+        self._check_cancelled(should_cancel)
         if not first:
             raise TransferTimeoutError("Timed out waiting for response after CAS100 request")
 

@@ -10,9 +10,14 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](pyproject.toml)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6.svg)](#)
 
-Uniwersalna aplikacja dla systemu **Windows (CLI + GUI)** do dwukierunkowej komunikacji z kalkulatorami **Casio Algebra FX 2.0** (`ZX945`, ROM `1.02`) oraz **Casio Algebra FX 2.0 PLUS** (`GY350`, ROM `1.03`) za pomocą kabla **Casio SB-87** i adaptera USB-RS232 (np. Digitus Prolific PL2303GT).
+Uniwersalna aplikacja dla systemu **Windows (CLI + GUI)** do dwukierunkowej komunikacji z kalkulatorami **Casio Algebra FX 2.0 / FX 2.0 PLUS** za pomocą kabla **Casio SB-87** i adaptera USB-RS232 (np. Digitus Prolific PL2303GT).
 
 > Projekt (analiza protokołu, implementacja i testy) powstał przy wykorzystaniu modelu AI **Gemini** firmy Google w metodyce **SDD (Spec-Driven Development)** — pełne specyfikacje znajdują się w `specs/`, testy kontraktowe w `tests/`, a kod w `src/afx20/`.
+
+<p align="center">
+  <img src="docs/images/hardware_setup.jpg" alt="Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, kabel SB-87 i adapter Digitus USB-RS232" width="760" /><br />
+  <em>Zestaw testowy: Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, kabel Casio SB-87 oraz adapter USB-RS232 Digitus DA-70167.</em>
+</p>
 
 ---
 
