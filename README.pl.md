@@ -15,8 +15,13 @@ Uniwersalna aplikacja dla systemu **Windows (CLI + GUI)** do dwukierunkowej komu
 > Projekt (analiza protokołu, implementacja i testy) powstał przy wykorzystaniu modelu AI **Gemini** firmy Google w metodyce **SDD (Spec-Driven Development)** — pełne specyfikacje znajdują się w `specs/`, testy kontraktowe w `tests/`, a kod w `src/afx20/`.
 
 <p align="center">
-  <img src="docs/images/hardware_setup.jpg" alt="Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, kabel SB-87 i adapter Digitus USB-RS232" width="760" /><br />
+  <img src="docs/images/hardware_setup_clean.jpg" alt="Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, kabel SB-87 i adapter Digitus USB-RS232" width="760" /><br />
   <em>Zestaw testowy: Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, kabel Casio SB-87 oraz adapter USB-RS232 Digitus DA-70167.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/gui_flash_manager.png" alt="afx20 PyQt6 GUI — Flash Add-In Manager" width="760" /><br />
+  <em>Interfejs graficzny afx20 PyQt6 (Menedżer Flash Add-In).</em>
 </p>
 
 ---

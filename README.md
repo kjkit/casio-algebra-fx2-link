@@ -15,8 +15,13 @@ Universal **Windows (CLI + GUI)** application for bidirectional communication wi
 > This project (protocol analysis, implementation, and contract tests) was developed with the assistance of Google's **Gemini** AI model using **SDD (Spec-Driven Development)** — specifications live in `specs/`, tests in `tests/`, and source code in `src/afx20/`.
 
 <p align="center">
-  <img src="docs/images/hardware_setup.jpg" alt="Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, SB-87 cable, and Digitus USB-RS232 adapter" width="760" /><br />
+  <img src="docs/images/hardware_setup_clean.jpg" alt="Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, SB-87 cable, and Digitus USB-RS232 adapter" width="760" /><br />
   <em>Test hardware: Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, Casio SB-87 cable, and Digitus DA-70167 USB-RS232 adapter.</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/gui_flash_manager.png" alt="afx20 PyQt6 GUI — Flash Add-In Manager" width="760" /><br />
+  <em>afx20 PyQt6 GUI (Flash Add-In Manager).</em>
 </p>
 
 ---
