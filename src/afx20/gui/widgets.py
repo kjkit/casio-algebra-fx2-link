@@ -9,7 +9,7 @@ from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat, QTextDocument
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from afx20.gui.i18n import tr
+from afx20.gui.i18n import tr, tr_drive_name, tr_drive_status
 from afx20.transport import SniffEvent
 
 DARK_STYLESHEET = """
@@ -240,20 +240,24 @@ class FlashMemoryBar(QWidget):
             if idx >= len(slots):
                 continue
             letter, status, name = slots[idx]
-            if status.startswith("Zajęty (cz."):
+            disp_status = tr_drive_status(lang, status)
+            disp_name = tr_drive_name(lang, name)
+            if status.startswith(("Zajęty (cz.", "Occupied (pt.", "Occupied (part)")):
                 used_drives += 1
                 bg, border, fg = "#6e5218", "#d99b26", "#ffd479"
-                label = f"{letter}: cz.2"
-            elif status in ("Zajęty", "Wgrano"):
+                m = re.search(r"(\d+)", status)
+                part_num = m.group(1) if m else "2"
+                label = f"{letter}: pt.{part_num}" if lang == "en" else f"{letter}: cz.{part_num}"
+            elif status in ("Zajęty", "Wgrano", "Occupied", "Flashed"):
                 used_drives += 1
                 bg, border, fg = "#244785", "#4d88ff", "#dce8ff"
-                short_name = name.split(" ", 1)[0][:10] if name and name != "-" else "OK"
+                short_name = disp_name.split(" ", 1)[0][:10] if disp_name and disp_name != "-" else "OK"
                 label = f"{letter}: {short_name}"
             else:
                 bg, border, fg = "#25272b", "#393b40", "#7c8490"
                 label = f"{letter}: —"
             seg.setText(label)
-            seg.setToolTip(f"{letter}: — {status} ({name or '-'})")
+            seg.setToolTip(f"{letter}: — {disp_status} ({disp_name or '-'})")
             seg.setStyleSheet(
                 f"background-color: {bg}; border: 1px solid {border}; "
                 f"border-radius: 3px; color: {fg}; font-size: 8.5pt; font-weight: bold;"

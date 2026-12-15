@@ -139,3 +139,103 @@ def test_default_language_is_en_and_basic_save_uses_cat(qapp: QApplication) -> N
     assert win.basic_open_btn.text() == "Otwórz .cat / .txt"
     settings.remove("lang")
     win.close()
+
+
+def test_en_translations_complete_and_dynamic_flash_status_translation(qapp: QApplication) -> None:
+    from afx20.gui.i18n import TRANSLATIONS, translate_backend_msg
+
+    assert set(TRANSLATIONS["pl"].keys()) == set(TRANSLATIONS["en"].keys())
+
+    win = MainWindow(lang="en")
+    assert win.flash_table.item(0, 2).text() == "Unknown"
+    assert win.flash_erase_method_combo.itemText(0) == "Fill 0xFF (ADN1 — safe)"
+
+    win._update_flash_table_row("L", "Zajęty", "CAS2.EXE", "128 KB")
+    win._update_flash_table_row("M", "Zajęty (cz. 2)", "CAS2.EXE (z L:)", "128 KB")
+    win._update_flash_table_row("N", "Wolny", "-", "-")
+    assert win.flash_table.item(0, 2).text() == "Occupied"
+    assert win.flash_table.item(1, 2).text() == "Occupied (pt. 2)"
+    assert win.flash_table.item(1, 3).text() == "CAS2.EXE (from L:)"
+    assert win.flash_table.item(2, 2).text() == "Free"
+    assert win.flash_mem_bar._segments[1].text() == "M: pt.2"
+
+    win.apply_language("pl")
+    assert win.flash_table.item(0, 2).text() == "Zajęty"
+    assert win.flash_table.item(1, 2).text() == "Zajęty (cz. 2)"
+    assert win.flash_table.item(1, 3).text() == "CAS2.EXE (z L:)"
+    assert win.flash_table.item(2, 2).text() == "Wolny"
+    assert win.flash_mem_bar._segments[1].text() == "M: cz.2"
+    assert win.flash_erase_method_combo.itemText(0) == "Nadpisanie 0xFF (ADN1 — bezpieczne)"
+
+    assert translate_backend_msg("en", "Wysyłanie END1...") == "Sending END1..."
+    assert (
+        translate_backend_msg("en", "Wykryto: ZX945 ROM 1.02 (38400 bps)")
+        == "Detected: ZX945 ROM 1.02 (38400 bps)"
+    )
+    assert (
+        translate_backend_msg("en", "Wysłano sektor 64/128 (L:)")
+        == "Sent sector 64/128 (L:)"
+    )
+    assert (
+        translate_backend_msg("en", "Odczyt informacji Flash zakończony.")
+        == "Flash info scan complete."
+    )
+    assert (
+        translate_backend_msg("en", "Brak zainstalowanych Add-Inów na dyskach L:-Q:.")
+        == "No user Add-Ins installed on drives L:-Q:."
+    )
+    win.close()
+
+
+def test_cancel_aborts_serial_transport_and_handshake(qapp: QApplication) -> None:
+    from afx20.transport import SerialConfig, SerialTransport, TransferTimeoutError
+
+    class DummyPort:
+        def __init__(self) -> None:
+            self.dtr = False
+            self.rts = False
+            self.timeout = 2.0
+            self.is_open = True
+            self.cancel_read_called = False
+            self.cancel_write_called = False
+
+        def read(self, size: int = 1) -> bytes:
+            return b""
+
+        def write(self, data: bytes) -> int:
+            return len(data)
+
+        def flush(self) -> None:
+            pass
+
+        def close(self) -> None:
+            self.is_open = False
+
+        def cancel_read(self) -> None:
+            self.cancel_read_called = True
+
+        def cancel_write(self) -> None:
+            self.cancel_write_called = True
+
+    dummy = DummyPort()
+    tr_dev = SerialTransport(
+        SerialConfig(port="COM5", stabilize_delay=0.0),
+        port_factory=lambda _cfg: dummy,
+        sleep_fn=lambda _s: None,
+    )
+    tr_dev.open()
+    tr_dev.abort()
+    assert dummy.cancel_read_called is True
+    assert dummy.cancel_write_called is True
+
+    with pytest.raises(TransferTimeoutError, match="cancelled"):
+        tr_dev.cas100_handshake_as_sender()
+
+    tr_dev2 = SerialTransport(
+        SerialConfig(port="COM5", stabilize_delay=0.0),
+        port_factory=lambda _cfg: DummyPort(),
+        sleep_fn=lambda _s: None,
+    )
+    tr_dev2.open()
+    with pytest.raises(TransferTimeoutError, match="cancelled"):
+        tr_dev2.handshake_as_sender(should_cancel=lambda: True)

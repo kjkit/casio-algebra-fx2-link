@@ -10,9 +10,14 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](pyproject.toml)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6.svg)](#)
 
-Universal **Windows (CLI + GUI)** application for bidirectional communication with **Casio Algebra FX 2.0** (`ZX945`, ROM `1.02`) and **Casio Algebra FX 2.0 PLUS** (`GY350`, ROM `1.03`) calculators using a **Casio SB-87** cable and a USB-RS232 adapter (e.g., Digitus Prolific PL2303GT).
+Universal **Windows (CLI + GUI)** application for bidirectional communication with **Casio Algebra FX 2.0 / FX 2.0 PLUS** calculators using a **Casio SB-87** cable and a USB-RS232 adapter (e.g., Digitus Prolific PL2303GT).
 
 > This project (protocol analysis, implementation, and contract tests) was developed with the assistance of Google's **Gemini** AI model using **SDD (Spec-Driven Development)** — specifications live in `specs/`, tests in `tests/`, and source code in `src/afx20/`.
+
+<p align="center">
+  <img src="docs/images/hardware_setup.jpg" alt="Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, SB-87 cable, and Digitus USB-RS232 adapter" width="760" /><br />
+  <em>Test hardware: Casio Algebra FX 2.0, Algebra FX 2.0 PLUS, Casio SB-87 cable, and Digitus DA-70167 USB-RS232 adapter.</em>
+</p>
 
 ---
 

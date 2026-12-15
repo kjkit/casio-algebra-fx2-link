@@ -191,7 +191,9 @@ class FlashManager:
     ) -> FlashInfo:
         """Handshake with calculator, parse MDL1, and optionally query INF1."""
         log_fn = (lambda msg: on_progress(0, 2, msg)) if on_progress else None
-        mdl1_body = self.transport.cas100_handshake_as_sender(on_log=log_fn)
+        mdl1_body = self.transport.cas100_handshake_as_sender(
+            on_log=log_fn, should_cancel=should_cancel
+        )
         model = parse_mdl1(mdl1_body)
         if on_progress:
             on_progress(1, 2, f"Wykryto: {model.model_id} ROM {model.rom_version} ({model.baudrate} bps)")
@@ -343,7 +345,9 @@ class FlashManager:
         total_sectors = max(1, math.ceil(size / FLASH_SECTOR_SIZE))
         log_fn = (lambda msg: on_progress(0, total_sectors, msg)) if on_progress else None
 
-        self.transport.cas100_handshake_as_sender(on_log=log_fn)
+        self.transport.cas100_handshake_as_sender(
+            on_log=log_fn, should_cancel=should_cancel
+        )
         req_body = (
             build_req2_body(b"FR00", drive_idx * FLASH_DRIVE_SIZE, size)
             if use_req2
@@ -435,7 +439,9 @@ class FlashManager:
     ) -> bytes:
         """Read full INF1 Flash registry block from calculator."""
         log_fn = (lambda msg: on_progress(0, 1, msg)) if on_progress else None
-        self.transport.cas100_handshake_as_sender(on_log=log_fn)
+        self.transport.cas100_handshake_as_sender(
+            on_log=log_fn, should_cancel=should_cancel
+        )
         raw_inf1 = self._read_inf1_in_session(
             on_progress=on_progress, should_cancel=should_cancel
         )
@@ -481,7 +487,9 @@ class FlashManager:
         sectors = chunk_flash_image(raw_inf1)
         total = len(sectors)
         log_fn = (lambda msg: on_progress(0, total, msg)) if on_progress else None
-        self.transport.cas100_handshake_as_sender(on_log=log_fn)
+        self.transport.cas100_handshake_as_sender(
+            on_log=log_fn, should_cancel=should_cancel
+        )
         self._write_inf1_in_session(
             raw_inf1,
             frame_start=frame_start,
@@ -528,7 +536,9 @@ class FlashManager:
         total_sectors = sum(len(chunk_flash_image(c)) for c in drive_chunks)
         log_fn = (lambda msg: on_progress(0, total_sectors, msg)) if on_progress else None
 
-        self.transport.cas100_handshake_as_sender(on_log=log_fn)
+        self.transport.cas100_handshake_as_sender(
+            on_log=log_fn, should_cancel=should_cancel
+        )
         base_inf1: bytes | None = None
         if update_menu and exe_name:
             base_inf1 = (
@@ -613,7 +623,9 @@ class FlashManager:
                 f"Czyszczenie wymaga {count} kolejnych dysków, a od {letter}: dostępne są tylko {avail}."
             )
         log_fn = (lambda msg: on_progress(0, 1, msg)) if on_progress else None
-        self.transport.cas100_handshake_as_sender(on_log=log_fn)
+        self.transport.cas100_handshake_as_sender(
+            on_log=log_fn, should_cancel=should_cancel
+        )
         base_inf1: bytes | None = None
         if update_menu:
             base_inf1 = (
@@ -686,6 +698,7 @@ class FlashManager:
         update_menu: bool = False,
         current_inf1: bytes | None = None,
         frame_start: int = FRAME_START,
+        should_cancel: Callable[[], bool] | None = None,
     ) -> None:
         """Move Flash drive content from src_drive to dst_drive via FMV1."""
         src = normalize_drive_letter(src_drive)
@@ -696,7 +709,9 @@ class FlashManager:
         dst_seg = DRIVE_TO_WRITE_SEGMENT[dst]
         log_fn = (lambda msg: on_progress(0, 1, msg)) if on_progress else None
 
-        self.transport.cas100_handshake_as_sender(on_log=log_fn)
+        self.transport.cas100_handshake_as_sender(
+            on_log=log_fn, should_cancel=should_cancel
+        )
         base_inf1: bytes | None = None
         if update_menu:
             base_inf1 = (
@@ -722,12 +737,15 @@ class FlashManager:
         self,
         start_index: int = 0,
         on_progress: Callable[[int, int, str], None] | None = None,
+        should_cancel: Callable[[], bool] | None = None,
     ) -> list[tuple[str, int | None]]:
         """Dry-run probe of 40-byte write headers without sending any Flash data."""
         candidates = WRITE_HEADER_CANDIDATES[start_index:]
         total = max(1, len(candidates))
         log_fn = (lambda msg: on_progress(0, total, msg)) if on_progress else None
-        self.transport.cas100_handshake_as_sender(on_log=log_fn)
+        self.transport.cas100_handshake_as_sender(
+            on_log=log_fn, should_cancel=should_cancel
+        )
         port = self.transport._require_port()
         results: list[tuple[str, int | None]] = []
 
